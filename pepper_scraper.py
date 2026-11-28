@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
 
@@ -43,11 +44,12 @@ class _DealsParser(HTMLParser):
             return
         if tag == "a" and attrs.get("data-t") == "threadLink":
             self._deal["title"] = (attrs.get("title") or "").strip()
-            self._deal["url"] = (attrs.get("href") or "").strip()
+            self._deal["url"] = urljoin(PEPPER_URL, (attrs.get("href") or "").strip())
         elif tag == "img" and "thread-image" in classes:
             srcset = (attrs.get("srcset") or "").strip()
             largest_src = srcset.split(",")[-1].strip().split(" ")[0] if srcset else ""
-            self._deal["image_url"] = largest_src or (attrs.get("src") or "").strip()
+            image_src = largest_src or (attrs.get("src") or "").strip()
+            self._deal["image_url"] = urljoin(PEPPER_URL, image_src) if image_src else ""
         elif "cept-vote-temp" in classes:
             self._capture = "temperature"
         elif "thread-price" in classes:

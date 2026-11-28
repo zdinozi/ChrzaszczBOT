@@ -12,7 +12,7 @@ HTML = """
   <span class="thread-price">19,99 zł</span>
 </article>
 <article data-t="thread">
-  <a data-t="threadLink" title="Darmowa rzecz" href="https://example.test/free">link</a>
+  <a data-t="threadLink" title="Darmowa rzecz" href="/promocje/free">link</a>
   <button class="cept-vote-temp"><span>250°</span></button>
 </article>
 """
@@ -35,6 +35,9 @@ class ParseDealsTest(unittest.TestCase):
 
     def test_price_is_optional(self) -> None:
         self.assertEqual(parse_deals(HTML)[1].price, "")
+
+    def test_makes_relative_url_absolute(self) -> None:
+        self.assertEqual(parse_deals(HTML)[1].url, "https://www.pepper.pl/promocje/free")
 
     def test_reads_image_url(self) -> None:
         self.assertEqual(parse_deals(HTML)[0].image_url, "https://example.test/image-large.jpg")
