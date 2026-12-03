@@ -31,6 +31,7 @@ class _DealsParser(HTMLParser):
         self.deals: list[Deal] = []
         self._deal: dict[str, str] | None = None
         self._capture: str | None = None
+        self._fallback_path = ""
 
     def handle_starttag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
         attrs = dict(attrs_list)
@@ -39,12 +40,18 @@ class _DealsParser(HTMLParser):
         if attrs.get("data-t") == "thread":
             self._finish_deal()
             self._deal = {}
+            thread_id = (attrs.get("id") or "").removeprefix("thread_")
+            # Pepper przekierowuje po ID, niezależnie od reszty adresu.
+            self._fallback_path = f"/promocje/oferta-{thread_id}" if thread_id.isdigit() else ""
             return
         if self._deal is None:
             return
         if tag == "a" and attrs.get("data-t") == "threadLink":
             self._deal["title"] = (attrs.get("title") or "").strip()
-            self._deal["url"] = urljoin(PEPPER_URL, (attrs.get("href") or "").strip())
+            if not self._deal["title"]:
+                self._capture = "title"
+            path = (attrs.get("href") or "").strip() or self._fallback_path
+            self._deal["url"] = urljoin(PEPPER_URL, path) if path else ""
         elif tag == "img" and "thread-image" in classes:
             srcset = (attrs.get("srcset") or "").strip()
             largest_src = srcset.split(",")[-1].strip().split(" ")[0] if srcset else ""
@@ -56,11 +63,21 @@ class _DealsParser(HTMLParser):
             self._capture = "price"
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in {"button", "span", "div"}:
+        if self._capture == "title":
+            # Tytuł może zawierać zagnieżdżone znaczniki, kończy go dopiero </a>.
+            if tag == "a":
+                if self._deal is not None:
+                    self._deal["title"] = " ".join(self._deal["title"].split())
+                self._capture = None
+        elif tag in {"button", "span", "div"}:
             self._capture = None
 
     def handle_data(self, data: str) -> None:
-        if self._deal is not None and self._capture and data.strip():
+        if self._deal is None or not self._capture:
+            return
+        if self._capture == "title":
+            self._deal["title"] += data
+        elif data.strip():
             self._deal[self._capture] = data.strip()
 
     def close(self) -> None:

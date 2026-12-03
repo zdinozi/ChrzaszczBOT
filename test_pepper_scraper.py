@@ -39,6 +39,26 @@ class ParseDealsTest(unittest.TestCase):
     def test_makes_relative_url_absolute(self) -> None:
         self.assertEqual(parse_deals(HTML)[1].url, "https://www.pepper.pl/promocje/free")
 
+    def test_reads_title_from_link_text(self) -> None:
+        html = """<article data-t="thread">
+          <a href="/promocje/x-1" data-t="threadLink"> Gra <b>A</b> &amp; B </a>
+          <span class="thread-price">10 zł</span>
+        </article>"""
+        self.assertEqual(
+            parse_deals(html),
+            [Deal("Gra A & B", "https://www.pepper.pl/promocje/x-1", price="10 zł")],
+        )
+
+    def test_builds_url_from_id_when_link_has_no_href(self) -> None:
+        html = '<article id="thread_123" data-t="thread"><a data-t="threadLink">Kupon</a></article>'
+        self.assertEqual(
+            parse_deals(html), [Deal("Kupon", "https://www.pepper.pl/promocje/oferta-123")]
+        )
+
+    def test_skips_deal_without_href_and_id(self) -> None:
+        html = '<article data-t="thread"><a data-t="threadLink">Kupon</a></article>'
+        self.assertEqual(parse_deals(html), [])
+
     def test_reads_image_url(self) -> None:
         self.assertEqual(parse_deals(HTML)[0].image_url, "https://example.test/image-large.jpg")
 
